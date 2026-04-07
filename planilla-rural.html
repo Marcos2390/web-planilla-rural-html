@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Planilla Rural</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Source+Sans+3:wght@300;400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --verde: #2d5a27;
+    --verde-claro: #4a8c3f;
+    --verde-suave: #e8f5e3;
+    --tierra: #8B5E3C;
+    --tierra-claro: #c49a6c;
+    --crema: #faf6f0;
+    --cafe: #3d2b1f;
+    --gris: #f0ede8;
+    --blanco: #ffffff;
+    --sombra: 0 4px 24px rgba(45,90,39,0.10);
+    --sombra-fuerte: 0 8px 40px rgba(45,90,39,0.18);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Source Sans 3',sans-serif; background:var(--crema); color:var(--cafe); min-height:100vh; }
+
+  /* HEADER */
+  header {
+    background: linear-gradient(135deg, var(--verde) 0%, var(--verde-claro) 100%);
+    color:white; padding:0 24px;
+    display:flex; align-items:center; justify-content:space-between;
+    height:64px; box-shadow: var(--sombra-fuerte);
+    position:sticky; top:0; z-index:100;
+  }
+  .logo { font-family:'Playfair Display',serif; font-size:1.5rem; font-weight:900; letter-spacing:1px; display:flex; align-items:center; gap:10px; }
+  .logo span { font-size:1.6rem; }
+
+  /* NAV TABS */
+  nav { display:flex; gap:4px; background:var(--gris); border-bottom:2px solid #ddd6cc; padding:0 16px; overflow-x:auto; }
+  nav button {
+    padding:12px 20px; border:none; background:transparent; cursor:pointer;
+    font-family:'Source Sans 3',sans-serif; font-size:0.92rem; font-weight:600;
+    color:#888; border-bottom:3px solid transparent; transition:all 0.2s;
+    white-space:nowrap; display:flex; align-items:center; gap:6px;
+  }
+  nav button.active { color:var(--verde); border-bottom-color:var(--verde); }
+  nav button:hover { color:var(--verde-claro); }
+
+  /* MAIN */
+  main { max-width:960px; margin:0 auto; padding:24px 16px; }
+
+  /* SECCIÓN */
+  .seccion { display:none; }
+  .seccion.activa { display:block; }
+
+  /* CARDS RESUMEN */
+  .cards-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:16px; margin-bottom:28px; }
+  .card-stat {
+    background:white; border-radius:14px; padding:20px 16px;
+    box-shadow:var(--sombra); border-left:5px solid var(--verde);
+    transition: transform 0.2s;
+  }
+  .card-stat:hover { transform:translateY(-3px); }
+  .card-stat.tierra { border-left-color:var(--tierra); }
+  .card-stat.azul { border-left-color:#3a7bd5; }
+  .card-stat .num { font-family:'Playfair Display',serif; font-size:2rem; font-weight:700; color:var(--verde); }
+  .card-stat.tierra .num { color:var(--tierra); }
+  .card-stat.azul .num { color:#3a7bd5; }
+  .card-stat .lbl { font-size:0.82rem; color:#888; margin-top:4px; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; }
+
+  /* FORMULARIOS */
+  .form-card {
+    background:white; border-radius:16px; padding:24px;
+    box-shadow:var(--sombra); margin-bottom:24px;
+  }
+  .form-titulo { font-family:'Playfair Display',serif; font-size:1.2rem; font-weight:700; color:var(--verde); margin-bottom:18px; display:flex; align-items:center; gap:8px; }
+  .form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; }
+  .form-group { display:flex; flex-direction:column; gap:5px; }
+  .form-group label { font-size:0.82rem; font-weight:600; color:#666; text-transform:uppercase; letter-spacing:0.5px; }
+  .form-group input, .form-group select, .form-group textarea {
+    padding:10px 14px; border:2px solid #e0d9d0; border-radius:10px;
+    font-family:'Source Sans 3',sans-serif; font-size:0.95rem; color:var(--cafe);
+    background:var(--crema); transition:border 0.2s;
+    outline:none;
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color:var(--verde-claro); background:white; }
+  .form-group textarea { resize:vertical; min-height:80px; }
+
+  /* BOTONES */
+  .btn { padding:11px 22px; border:none; border-radius:10px; cursor:pointer; font-family:'Source Sans 3',sans-serif; font-size:0.95rem; font-weight:600; transition:all 0.2s; display:inline-flex; align-items:center; gap:7px; }
+  .btn-verde { background:var(--verde); color:white; }
+  .btn-verde:hover { background:var(--verde-claro); transform:translateY(-1px); box-shadow:0 4px 14px rgba(45,90,39,0.3); }
+  .btn-tierra { background:var(--tierra); color:white; }
+  .btn-tierra:hover { background:var(--tierra-claro); }
+  .btn-rojo { background:#c0392b; color:white; }
+  .btn-rojo:hover { background:#e74c3c; }
+  .btn-sm { padding:6px 14px; font-size:0.82rem; border-radius:7px; }
+  .btn-outline { background:transparent; border:2px solid var(--verde); color:var(--verde); }
+  .btn-outline:hover { background:var(--verde-suave); }
+  .acciones-form { display:flex; gap:10px; margin-top:18px; flex-wrap:wrap; }
+
+  /* TABLA */
+  .tabla-wrap { background:white; border-radius:16px; box-shadow:var(--sombra); overflow:hidden; }
+  .tabla-header { padding:18px 22px; border-bottom:2px solid var(--gris); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+  .tabla-titulo { font-family:'Playfair Display',serif; font-size:1.1rem; font-weight:700; color:var(--verde); }
+  .buscar { padding:9px 14px; border:2px solid #e0d9d0; border-radius:10px; font-size:0.9rem; font-family:'Source Sans 3',sans-serif; outline:none; min-width:200px; }
+  .buscar:focus { border-color:var(--verde-claro); }
+  table { width:100%; border-collapse:collapse; }
+  th { background:var(--verde-suave); color:var(--verde); font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; padding:11px 16px; text-align:left; }
+  td { padding:11px 16px; border-bottom:1px solid #f0ede8; font-size:0.9rem; }
+  tr:last-child td { border-bottom:none; }
+  tr:hover td { background:#faf8f5; }
+  .badge { padding:3px 10px; border-radius:20px; font-size:0.75rem; font-weight:700; }
+  .badge-verde { background:var(--verde-suave); color:var(--verde); }
+  .badge-tierra { background:#fdf0e6; color:var(--tierra); }
+  .badge-rojo { background:#fde8e8; color:#c0392b; }
+  .badge-azul { background:#e8f0fd; color:#3a7bd5; }
+
+  /* TOAST */
+  #toast {
+    position:fixed; bottom:24px; right:24px; background:var(--verde);
+    color:white; padding:14px 22px; border-radius:12px;
+    font-weight:600; font-size:0.9rem; box-shadow:var(--sombra-fuerte);
+    transform:translateY(100px); opacity:0; transition:all 0.3s; z-index:999;
+  }
+  #toast.show { transform:translateY(0); opacity:1; }
+  #toast.error { background:#c0392b; }
+
+  /* LOADING */
+  .loading { text-align:center; padding:40px; color:#aaa; font-size:1rem; }
+  .spinner { display:inline-block; width:28px; height:28px; border:3px solid #e0d9d0; border-top-color:var(--verde); border-radius:50%; animation:spin 0.8s linear infinite; margin-right:10px; vertical-align:middle; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* MODAL */
+  .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:200; align-items:center; justify-content:center; }
+  .modal-overlay.open { display:flex; }
+  .modal { background:white; border-radius:18px; padding:28px; max-width:500px; width:90%; max-height:90vh; overflow-y:auto; box-shadow:0 20px 60px rgba(0,0,0,0.2); }
+  .modal-titulo { font-family:'Playfair Display',serif; font-size:1.3rem; font-weight:700; color:var(--verde); margin-bottom:20px; }
+
+  /* VACIO */
+  .vacio { text-align:center; padding:50px 20px; color:#bbb; }
+  .vacio-icono { font-size:3rem; margin-bottom:10px; }
+
+  @media(max-width:600px) {
+    .cards-grid { grid-template-columns:1fr 1fr; }
+    main { padding:16px 10px; }
+    th, td { padding:9px 10px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><span>🐄</span> Planilla Rural</div>
+  <div style="font-size:0.82rem;opacity:0.8">v1.0 Web</div>
+</header>
+
+<nav>
+  <button class="active" onclick="mostrarSeccion('inicio')">🏠 Inicio</button>
+  <button onclick="mostrarSeccion('bovinos')">🐄 Bovinos</button>
+  <button onclick="mostrarSeccion('sanidad')">💉 Sanidad</button>
+  <button onclick="mostrarSeccion('movimientos')">🔄 Movimientos</button>
+  <button onclick="mostrarSeccion('potreros')">🌿 Potreros</button>
+  <button onclick="mostrarSeccion('finanzas')">💰 Finanzas</button>
+  <button onclick="mostrarSeccion('ventas')">📋 Preventa</button>
+</nav>
+
+<main>
+
+  <!-- INICIO -->
+  <div id="sec-inicio" class="seccion activa">
+    <div style="margin-bottom:20px;">
+      <div style="font-family:'Playfair Display',serif;font-size:1.8rem;font-weight:900;color:var(--verde);">Bienvenido 👋</div>
+      <div style="color:#888;margin-top:4px;">Resumen general de tu establecimiento</div>
+    </div>
+    <div class="cards-grid">
+      <div class="card-stat"><div class="num" id="stat-bovinos">—</div><div class="lbl">🐄 Bovinos</div></div>
+      <div class="card-stat tierra"><div class="num" id="stat-ovinos">—</div><div class="lbl">🐑 Ovinos</div></div>
+      <div class="card-stat azul"><div class="num" id="stat-potreros">—</div><div class="lbl">🌿 Potreros</div></div>
+      <div class="card-stat"><div class="num" id="stat-sanidades">—</div><div class="lbl">💉 Sanidades</div></div>
+    </div>
+    <div class="form-card" style="background:linear-gradient(135deg,var(--verde) 0%,var(--verde-claro) 100%);color:white;">
+      <div style="font-family:'Playfair Display',serif;font-size:1.2rem;font-weight:700;margin-bottom:8px;">🌾 Planilla Rural Web</div>
+      <div style="opacity:0.9;font-size:0.95rem;">Tu herramienta de gestión ganadera ahora en la nube. Accedé desde cualquier dispositivo.</div>
+    </div>
+  </div>
+
+  <!-- BOVINOS -->
+  <div id="sec-bovinos" class="seccion">
+    <div class="form-card">
+      <div class="form-titulo">➕ Agregar Animal</div>
+      <div class="form-grid">
+        <div class="form-group"><label>Nombre / Caravana</label><input id="b-nombre" placeholder="Ej: 1025"></div>
+        <div class="form-group"><label>Categoría</label>
+          <select id="b-categoria">
+            <option>Vaca</option><option>Toro</option><option>Novillo</option>
+            <option>Ternero</option><option>Ternera</option><option>Vaquillona</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Raza</label><input id="b-raza" placeholder="Ej: Hereford"></div>
+        <div class="form-group"><label>Fecha Nacimiento</label><input id="b-fecha" type="date"></div>
+        <div class="form-group"><label>Color</label><input id="b-color" placeholder="Ej: Colorado"></div>
+        <div class="form-group"><label>Especie</label>
+          <select id="b-especie"><option value="Bovino">Bovino</option><option value="Ovino">Ovino</option></select>
+        </div>
+        <div class="form-group"><label>Potrero</label><select id="b-potrero"><option value="">Sin asignar</option></select></div>
+        <div class="form-group"><label>Info adicional</label><input id="b-info" placeholder="Observaciones"></div>
+      </div>
+      <div class="acciones-form">
+        <button class="btn btn-verde" onclick="agregarAnimal()">💾 Guardar Animal</button>
+        <button class="btn btn-outline" onclick="limpiarFormAnimal()">🗑 Limpiar</button>
+      </div>
+    </div>
+    <div class="tabla-wrap">
+      <div class="tabla-header">
+        <div class="tabla-titulo">📋 Lista de Animales</div>
+        <input class="buscar" placeholder="🔍 Buscar..." oninput="filtrarTabla('tabla-animales',this.value)">
+      </div>
+      <div id="tabla-animales"><div class="loading"><span class="spinner"></span>Cargando...</div></div>
+    </div>
+  </div>
+
+  <!-- SANIDAD -->
+  <div id="sec-sanidad" class="seccion">
+    <div class="form-card">
+      <div class="form-titulo">💉 Registrar Sanidad</div>
+      <div class="form-grid">
+        <div class="form-group"><label>Animal</label><select id="s-animal"><option value="">Seleccionar...</option></select></div>
+        <div class="form-group"><label>Fecha</label><input id="s-fecha" type="date"></div>
+        <div class="form-group"><label>Tratamiento</label><input id="s-tratamiento" placeholder="Ej: Vacunación"></div>
+        <div class="form-group"><label>Producto</label><input id="s-producto" placeholder="Ej: Ivermectina"></div>
+        <div class="form-group"><label>Dosis</label><input id="s-dosis" placeholder="Ej: 5ml"></div>
+        <div class="form-group"><label>Próxima Dosis</label><input id="s-proxima" type="date"></div>
+        <div class="form-group"><label>Especie</label>
+          <select id="s-especie"><option value="Bovino">Bovino</option><option value="Ovino">Ovino</option></select>
+        </div>
+        <div class="form-group"><label>Cantidad</label><input id="s-cantidad" type="number" value="1" min="1"></div>
+      </div>
+      <div class="acciones-form">
+        <button class="btn btn-verde" onclick="agregarSanidad()">💾 Guardar</button>
+        <button class="btn btn-outline" onclick="limpiarFormSanidad()">🗑 Limpiar</button>
+      </div>
+    </div>
+    <div class="tabla-wrap">
+      <div class="tabla-header">
+        <div class="tabla-titulo">📋 Historial Sanitario</div>
+        <input class="buscar" placeholder="🔍 Buscar..." oninput="filtrarTabla('tabla-sanidad',this.value)">
+      </div>
+      <div id="tabla-sanidad"><div class="loading"><span class="spinner"></span>Cargando...</div></div>
+    </div>
+  </div>
+
+  <!-- MOVIMIENTOS -->
+  <div id="sec-movimientos" class="seccion">
+    <div class="form-card">
+      <div class="form-titulo">🔄 Registrar Movimiento</div>
+      <div class="form-grid">
+        <div class="form-group"><label>Animal</label><select id="m-animal"><option value="">Seleccionar...</option></select></div>
+        <div class="form-group"><label>Tipo</label>
+          <select id="m-tipo">
+            <option>Compra</option><option>Venta</option><option>Nacimiento</option>
+            <option>Muerte</option><option>Traslado</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Fecha</label><input id="m-fecha" type="date"></div>
+        <div class="form-group"><label>Cantidad</label><input id="m-cantidad" type="number" value="1" min="1"></div>
+        <div class="form-group"><label>Categoría</label><input id="m-categoria" placeholder="Ej: Vaca"></div>
+        <div class="form-group"><label>Motivo</label><input id="m-motivo" placeholder="Descripción"></div>
+        <div class="form-group"><label>Especie</label>
+          <select id="m-especie"><option value="Bovino">Bovino</option><option value="Ovino">Ovino</option></select>
+        </div>
+      </div>
+      <div class="acciones-form">
+        <button class="btn btn-verde" onclick="agregarMovimiento()">💾 Guardar</button>
+        <button class="btn btn-outline" onclick="limpiarFormMovimiento()">🗑 Limpiar</button>
+      </div>
+    </div>
+    <div class="tabla-wrap">
+      <div class="tabla-header">
+        <div class="tabla-titulo">📋 Historial de Movimientos</div>
+        <input class="buscar" placeholder="🔍 Buscar..." oninput="filtrarTabla('tabla-movimientos',this.value)">
+      </div>
+      <div id="tabla-movimientos"><div class="loading"><span class="spinner"></span>Cargando...</div></div>
+    </div>
+  </div>
+
+  <!-- POTREROS -->
+  <div id="sec-potreros" class="seccion">
+    <div class="form-card">
+      <div class="form-titulo">🌿 Agregar Potrero</div>
+      <div class="form-grid">
+        <div class="form-group"><label>Nombre</label><input id="p-nombre" placeholder="Ej: El Bajo"></div>
+        <div class="form-group"><label>Hectáreas</label><input id="p-hectareas" type="number" step="0.1" placeholder="Ej: 50.5"></div>
+        <div class="form-group" style="grid-column:1/-1"><label>Descripción</label><input id="p-descripcion" placeholder="Ej: Pastura natural"></div>
+      </div>
+      <div class="acciones-form">
+        <button class="btn btn-verde" onclick="agregarPotrero()">💾 Guardar</button>
+        <button class="btn btn-outline" onclick="limpiarFormPotrero()">🗑 Limpiar</button>
+      </div>
+    </div>
+    <div class="tabla-wrap">
+      <div class="tabla-header">
+        <div class="tabla-titulo">📋 Mis Potreros</div>
+      </div>
+      <div id="tabla-potreros"><div class="loading"><span class="spinner"></span>Cargando...</div></div>
+    </div>
+  </div>
+
+  <!-- FINANZAS -->
+  <div id="sec-finanzas" class="seccion">
+    <div class="form-card">
+      <div class="form-titulo">💰 Nueva Anotación</div>
+      <div class="form-grid">
+        <div class="form-group"><label>Fecha</label><input id="f-fecha" type="date"></div>
+        <div class="form-group"><label>Tipo</label>
+          <select id="f-tipo"><option>Ingreso</option><option>Gasto</option><option>Nota</option></select>
+        </div>
+        <div class="form-group"><label>Título</label><input id="f-titulo" placeholder="Ej: Venta de lana"></div>
+        <div class="form-group"><label>Monto</label><input id="f-monto" type="number" step="0.01" placeholder="0.00"></div>
+        <div class="form-group"><label>Moneda</label>
+          <select id="f-moneda"><option value="ARS">ARS - Pesos</option><option value="USD">USD - Dólares</option></select>
+        </div>
+        <div class="form-group" style="grid-column:1/-1"><label>Descripción</label><textarea id="f-descripcion" placeholder="Detalle..."></textarea></div>
+      </div>
+      <div class="acciones-form">
+        <button class="btn btn-verde" onclick="agregarAnotacion()">💾 Guardar</button>
+        <button class="btn btn-outline" onclick="limpiarFormFinanzas()">🗑 Limpiar</button>
+      </div>
+    </div>
+    <div class="cards-grid" style="margin-bottom:20px;">
+      <div class="card-stat"><div class="num" id="total-ingresos" style="font-size:1.3rem">$0</div><div class="lbl">💚 Ingresos ARS</div></div>
+      <div class="card-stat tierra"><div class="num" id="total-gastos" style="font-size:1.3rem">$0</div><div class="lbl">🔴 Gastos ARS</div></div>
+    </div>
+    <div class="tabla-wrap">
+      <div class="tabla-header">
+        <div class="tabla-titulo">📋 Anotaciones</div>
+        <input class="buscar" placeholder="🔍 Buscar..." oninput="filtrarTabla('tabla-finanzas',this.value)">
+      </div>
+      <div id="tabla-finanzas"><div class="loading"><span class="spinner"></span>Cargando...</div></div>
+    </div>
+  </div>
+
+  <!-- VENTAS PREVENTA -->
+  <div id="sec-ventas" class="seccion">
+    <div class="form-card">
+      <div class="form-titulo">📋 Registrar Preventa</div>
+      <div class="form-grid">
+        <div class="form-group"><label>Caravana</label><input id="v-caravana" placeholder="Nº caravana"></div>
+        <div class="form-group"><label>Raza</label><input id="v-raza" placeholder="Ej: Hereford"></div>
+        <div class="form-group"><label>Sexo</label>
+          <select id="v-sexo"><option>Macho</option><option>Hembra</option></select>
+        </div>
+        <div class="form-group"><label>Kilos</label><input id="v-kilos" type="number" step="0.1" placeholder="0.0"></div>
+        <div class="form-group"><label>Precio</label><input id="v-precio" type="number" step="0.01" placeholder="0.00"></div>
+        <div class="form-group"><label>Fecha</label><input id="v-fecha" type="date"></div>
+        <div class="form-group"><label>Estado</label>
+          <select id="v-estado"><option>Pendiente</option><option>Vendido</option></select>
+        </div>
+      </div>
+      <div class="acciones-form">
+        <button class="btn btn-verde" onclick="agregarVenta()">💾 Guardar</button>
+        <button class="btn btn-outline" onclick="limpiarFormVenta()">🗑 Limpiar</button>
+      </div>
+    </div>
+    <div class="tabla-wrap">
+      <div class="tabla-header">
+        <div class="tabla-titulo">📋 Lista de Preventa</div>
+        <input class="buscar" placeholder="🔍 Buscar..." oninput="filtrarTabla('tabla-ventas',this.value)">
+      </div>
+      <div id="tabla-ventas"><div class="loading"><span class="spinner"></span>Cargando...</div></div>
+    </div>
+  </div>
+
+</main>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://lkrsunarmxahoovyzkfj.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_vvsqgYo_L1L-5VjvJba8fQ_6KjQoyAk';
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ===================== UTILIDADES =====================
+function toast(msg, tipo='ok') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = tipo === 'error' ? 'error show' : 'show';
+  setTimeout(() => t.className = '', 3000);
+}
+
+function mostrarSeccion(id) {
+  document.querySelectorAll('.seccion').forEach(s => s.classList.remove('activa'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('sec-' + id).classList.add('activa');
+  event.target.classList.add('active');
+  if(id==='bovinos') { cargarAnimales(); cargarPotrerosSelect(); }
+  if(id==='sanidad') { cargarSanidades(); cargarAnimalesSelect(); }
+  if(id==='movimientos') { cargarMovimientos(); cargarAnimalesSelect('m-animal'); }
+  if(id==='potreros') cargarPotreros();
+  if(id==='finanzas') cargarFinanzas();
+  if(id==='ventas') cargarVentas();
+  if(id==='inicio') cargarEstadisticas();
+}
+
+function filtrarTabla(tablaId, texto) {
+  const filas = document.querySelectorAll('#' + tablaId + ' tbody tr');
+  filas.forEach(f => {
+    f.style.display = f.textContent.toLowerCase().includes(texto.toLowerCase()) ? '' : 'none';
+  });
+}
+
+function fechaHoy() {
+  return new Date().toISOString().split('T')[0];
+}
+
+// ===================== ESTADÍSTICAS =====================
+async function cargarEstadisticas() {
+  const [bovinos, ovinos, potreros, sanidades] = await Promise.all([
+    db.from('animales').select('id', {count:'exact'}).eq('especie','Bovino').eq('status','Activo'),
+    db.from('animales').select('id', {count:'exact'}).eq('especie','Ovino').eq('status','Activo'),
+    db.from('potreros').select('id', {count:'exact'}),
+    db.from('sanidad').select('id', {count:'exact'})
+  ]);
+  document.getElementById('stat-bovinos').textContent = bovinos.count ?? 0;
+  document.getElementById('stat-ovinos').textContent = ovinos.count ?? 0;
+  document.getElementById('stat-potreros').textContent = potreros.count ?? 0;
+  document.getElementById('stat-sanidades').textContent = sanidades.count ?? 0;
+}
+
+// ===================== ANIMALES =====================
+async function cargarAnimales() {
+  const { data, error } = await db.from('animales').select('*, potreros(nombre)').order('id', {ascending:false});
+  const cont = document.getElementById('tabla-animales');
+  if(error || !data?.length) { cont.innerHTML = '<div class="vacio"><div class="vacio-icono">🐄</div>No hay animales registrados</div>'; return; }
+  cont.innerHTML = `<table>
+    <thead><tr><th>Nombre</th><th>Categoría</th><th>Raza</th><th>Especie</th><th>Potrero</th><th>Estado</th><th>Acciones</th></tr></thead>
+    <tbody>${data.map(a => `<tr>
+      <td><b>${a.nombre}</b></td>
+      <td>${a.categoria||'—'}</td>
+      <td>${a.raza||'—'}</td>
+      <td><span class="badge ${a.especie==='Bovino'?'badge-verde':'badge-tierra'}">${a.especie}</span></td>
+      <td>${a.potreros?.nombre||'Sin asignar'}</td>
+      <td><span class="badge ${a.status==='Activo'?'badge-verde':'badge-rojo'}">${a.status}</span></td>
+      <td><button class="btn btn-rojo btn-sm" onclick="eliminarAnimal(${a.id})">🗑</button></td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+async function agregarAnimal() {
+  const nombre = document.getElementById('b-nombre').value.trim();
+  if(!nombre) { toast('El nombre es obligatorio','error'); return; }
+  const { error } = await db.from('animales').insert({
+    nombre, categoria: document.getElementById('b-categoria').value,
+    raza: document.getElementById('b-raza').value,
+    fecha_nac: document.getElementById('b-fecha').value,
+    color: document.getElementById('b-color').value,
+    especie: document.getElementById('b-especie').value,
+    informacion_adicional: document.getElementById('b-info').value,
+    potrero_id: document.getElementById('b-potrero').value || null,
+    status: 'Activo'
+  });
+  if(error) { toast('Error: ' + error.message,'error'); return; }
+  toast('✅ Animal guardado'); limpiarFormAnimal(); cargarAnimales(); cargarEstadisticas();
+}
+
+async function eliminarAnimal(id) {
+  if(!confirm('¿Eliminar este animal?')) return;
+  await db.from('animales').delete().eq('id', id);
+  toast('Animal eliminado'); cargarAnimales(); cargarEstadisticas();
+}
+
+function limpiarFormAnimal() {
+  ['b-nombre','b-raza','b-fecha','b-color','b-info'].forEach(id => document.getElementById(id).value='');
+}
+
+async function cargarAnimalesSelect(selId='s-animal') {
+  const { data } = await db.from('animales').select('id,nombre').eq('status','Activo').order('nombre');
+  const sel = document.getElementById(selId);
+  sel.innerHTML = '<option value="">Seleccionar...</option>' + (data||[]).map(a=>`<option value="${a.id}">${a.nombre}</option>`).join('');
+}
+
+async function cargarPotrerosSelect() {
+  const { data } = await db.from('potreros').select('id,nombre').order('nombre');
+  const sel = document.getElementById('b-potrero');
+  sel.innerHTML = '<option value="">Sin asignar</option>' + (data||[]).map(p=>`<option value="${p.id}">${p.nombre}</option>`).join('');
+}
+
+// ===================== SANIDAD =====================
+async function cargarSanidades() {
+  const { data } = await db.from('sanidad').select('*, animales(nombre)').order('id',{ascending:false});
+  const cont = document.getElementById('tabla-sanidad');
+  if(!data?.length) { cont.innerHTML='<div class="vacio"><div class="vacio-icono">💉</div>No hay registros sanitarios</div>'; return; }
+  cont.innerHTML = `<table>
+    <thead><tr><th>Animal</th><th>Fecha</th><th>Tratamiento</th><th>Producto</th><th>Dosis</th><th>Prox. Dosis</th><th>Acciones</th></tr></thead>
+    <tbody>${data.map(s=>`<tr>
+      <td><b>${s.animales?.nombre||'—'}</b></td>
+      <td>${s.fecha||'—'}</td>
+      <td>${s.tratamiento||'—'}</td>
+      <td>${s.producto||'—'}</td>
+      <td>${s.dosis||'—'}</td>
+      <td>${s.fecha_proxima_dosis||'—'}</td>
+      <td><button class="btn btn-rojo btn-sm" onclick="eliminarSanidad(${s.id})">🗑</button></td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+async function agregarSanidad() {
+  const { error } = await db.from('sanidad').insert({
+    animal_id: document.getElementById('s-animal').value || null,
+    fecha: document.getElementById('s-fecha').value,
+    tratamiento: document.getElementById('s-tratamiento').value,
+    producto: document.getElementById('s-producto').value,
+    dosis: document.getElementById('s-dosis').value,
+    fecha_proxima_dosis: document.getElementById('s-proxima').value || null,
+    especie: document.getElementById('s-especie').value,
+    cantidad: parseInt(document.getElementById('s-cantidad').value)||1
+  });
+  if(error) { toast('Error: '+error.message,'error'); return; }
+  toast('✅ Sanidad registrada'); limpiarFormSanidad(); cargarSanidades();
+}
+
+async function eliminarSanidad(id) {
+  if(!confirm('¿Eliminar este registro?')) return;
+  await db.from('sanidad').delete().eq('id',id);
+  toast('Registro eliminado'); cargarSanidades();
+}
+
+function limpiarFormSanidad() {
+  ['s-fecha','s-tratamiento','s-producto','s-dosis','s-proxima'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('s-cantidad').value='1';
+}
+
+// ===================== MOVIMIENTOS =====================
+async function cargarMovimientos() {
+  const { data } = await db.from('movimientos').select('*, animales(nombre)').order('id',{ascending:false});
+  const cont = document.getElementById('tabla-movimientos');
+  if(!data?.length) { cont.innerHTML='<div class="vacio"><div class="vacio-icono">🔄</div>No hay movimientos registrados</div>'; return; }
+  cont.innerHTML = `<table>
+    <thead><tr><th>Animal</th><th>Tipo</th><th>Fecha</th><th>Cantidad</th><th>Categoría</th><th>Motivo</th><th>Acciones</th></tr></thead>
+    <tbody>${data.map(m=>`<tr>
+      <td><b>${m.animales?.nombre||'—'}</b></td>
+      <td><span class="badge ${m.tipo==='Compra'?'badge-verde':m.tipo==='Venta'?'badge-tierra':'badge-azul'}">${m.tipo}</span></td>
+      <td>${m.fecha||'—'}</td>
+      <td>${m.cantidad}</td>
+      <td>${m.categoria||'—'}</td>
+      <td>${m.motivo||'—'}</td>
+      <td><button class="btn btn-rojo btn-sm" onclick="eliminarMovimiento(${m.id})">🗑</button></td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+async function agregarMovimiento() {
+  const { error } = await db.from('movimientos').insert({
+    animal_id: document.getElementById('m-animal').value || null,
+    tipo: document.getElementById('m-tipo').value,
+    fecha: document.getElementById('m-fecha').value,
+    cantidad: parseInt(document.getElementById('m-cantidad').value)||1,
+    categoria: document.getElementById('m-categoria').value,
+    motivo: document.getElementById('m-motivo').value,
+    especie: document.getElementById('m-especie').value
+  });
+  if(error) { toast('Error: '+error.message,'error'); return; }
+  toast('✅ Movimiento registrado'); limpiarFormMovimiento(); cargarMovimientos();
+}
+
+async function eliminarMovimiento(id) {
+  if(!confirm('¿Eliminar este movimiento?')) return;
+  await db.from('movimientos').delete().eq('id',id);
+  toast('Movimiento eliminado'); cargarMovimientos();
+}
+
+function limpiarFormMovimiento() {
+  ['m-fecha','m-categoria','m-motivo'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('m-cantidad').value='1';
+}
+
+// ===================== POTREROS =====================
+async function cargarPotreros() {
+  const { data } = await db.from('potreros').select('*').order('nombre');
+  const cont = document.getElementById('tabla-potreros');
+  if(!data?.length) { cont.innerHTML='<div class="vacio"><div class="vacio-icono">🌿</div>No hay potreros registrados</div>'; return; }
+  cont.innerHTML = `<table>
+    <thead><tr><th>Nombre</th><th>Descripción</th><th>Hectáreas</th><th>Acciones</th></tr></thead>
+    <tbody>${data.map(p=>`<tr>
+      <td><b>${p.nombre}</b></td>
+      <td>${p.descripcion||'—'}</td>
+      <td>${p.hectareas||'—'} ha</td>
+      <td><button class="btn btn-rojo btn-sm" onclick="eliminarPotrero(${p.id})">🗑</button></td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+async function agregarPotrero() {
+  const nombre = document.getElementById('p-nombre').value.trim();
+  if(!nombre) { toast('El nombre es obligatorio','error'); return; }
+  const { error } = await db.from('potreros').insert({
+    nombre, descripcion: document.getElementById('p-descripcion').value,
+    hectareas: parseFloat(document.getElementById('p-hectareas').value)||0
+  });
+  if(error) { toast('Error: '+error.message,'error'); return; }
+  toast('✅ Potrero guardado'); limpiarFormPotrero(); cargarPotreros();
+}
+
+async function eliminarPotrero(id) {
+  if(!confirm('¿Eliminar este potrero?')) return;
+  await db.from('potreros').delete().eq('id',id);
+  toast('Potrero eliminado'); cargarPotreros();
+}
+
+function limpiarFormPotrero() {
+  ['p-nombre','p-descripcion','p-hectareas'].forEach(id=>document.getElementById(id).value='');
+}
+
+// ===================== FINANZAS =====================
+async function cargarFinanzas() {
+  const { data } = await db.from('anotaciones').select('*').order('id',{ascending:false});
+  const cont = document.getElementById('tabla-finanzas');
+  if(!data?.length) { cont.innerHTML='<div class="vacio"><div class="vacio-icono">💰</div>No hay anotaciones</div>'; return; }
+  let ingresos=0, gastos=0;
+  data.forEach(a=>{ if(a.moneda==='ARS'){ if(a.tipo==='Ingreso') ingresos+=a.monto; if(a.tipo==='Gasto') gastos+=a.monto; }});
+  document.getElementById('total-ingresos').textContent = '$'+ingresos.toLocaleString('es-AR');
+  document.getElementById('total-gastos').textContent = '$'+gastos.toLocaleString('es-AR');
+  cont.innerHTML = `<table>
+    <thead><tr><th>Fecha</th><th>Tipo</th><th>Título</th><th>Monto</th><th>Moneda</th><th>Acciones</th></tr></thead>
+    <tbody>${data.map(a=>`<tr>
+      <td>${a.fecha||'—'}</td>
+      <td><span class="badge ${a.tipo==='Ingreso'?'badge-verde':a.tipo==='Gasto'?'badge-rojo':'badge-azul'}">${a.tipo}</span></td>
+      <td><b>${a.titulo}</b><br><small style="color:#999">${a.descripcion||''}</small></td>
+      <td>${a.monto>0?a.monto.toLocaleString('es-AR'):'—'}</td>
+      <td>${a.moneda}</td>
+      <td><button class="btn btn-rojo btn-sm" onclick="eliminarAnotacion(${a.id})">🗑</button></td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+async function agregarAnotacion() {
+  const titulo = document.getElementById('f-titulo').value.trim();
+  if(!titulo) { toast('El título es obligatorio','error'); return; }
+  const { error } = await db.from('anotaciones').insert({
+    fecha: document.getElementById('f-fecha').value,
+    tipo: document.getElementById('f-tipo').value,
+    titulo, descripcion: document.getElementById('f-descripcion').value,
+    monto: parseFloat(document.getElementById('f-monto').value)||0,
+    moneda: document.getElementById('f-moneda').value,
+    completada: false
+  });
+  if(error) { toast('Error: '+error.message,'error'); return; }
+  toast('✅ Anotación guardada'); limpiarFormFinanzas(); cargarFinanzas();
+}
+
+async function eliminarAnotacion(id) {
+  if(!confirm('¿Eliminar esta anotación?')) return;
+  await db.from('anotaciones').delete().eq('id',id);
+  toast('Anotación eliminada'); cargarFinanzas();
+}
+
+function limpiarFormFinanzas() {
+  ['f-fecha','f-titulo','f-descripcion','f-monto'].forEach(id=>document.getElementById(id).value='');
+}
+
+// ===================== VENTAS PREVENTA =====================
+async function cargarVentas() {
+  const { data } = await db.from('ventas_preventa').select('*').order('id',{ascending:false});
+  const cont = document.getElementById('tabla-ventas');
+  if(!data?.length) { cont.innerHTML='<div class="vacio"><div class="vacio-icono">📋</div>No hay registros de preventa</div>'; return; }
+  cont.innerHTML = `<table>
+    <thead><tr><th>Caravana</th><th>Raza</th><th>Sexo</th><th>Kilos</th><th>Precio</th><th>Fecha</th><th>Estado</th><th>Acciones</th></tr></thead>
+    <tbody>${data.map(v=>`<tr>
+      <td><b>${v.caravana}</b></td>
+      <td>${v.raza||'—'}</td>
+      <td>${v.sexo||'—'}</td>
+      <td>${v.kilos||'—'} kg</td>
+      <td>${v.precio>0?'$'+v.precio.toLocaleString('es-AR'):'—'}</td>
+      <td>${v.fecha||'—'}</td>
+      <td><span class="badge ${v.estado==='Vendido'?'badge-verde':'badge-tierra'}">${v.estado}</span></td>
+      <td><button class="btn btn-rojo btn-sm" onclick="eliminarVenta(${v.id})">🗑</button></td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+async function agregarVenta() {
+  const caravana = document.getElementById('v-caravana').value.trim();
+  if(!caravana) { toast('La caravana es obligatoria','error'); return; }
+  const { error } = await db.from('ventas_preventa').insert({
+    caravana, raza: document.getElementById('v-raza').value,
+    sexo: document.getElementById('v-sexo').value,
+    kilos: parseFloat(document.getElementById('v-kilos').value)||0,
+    precio: parseFloat(document.getElementById('v-precio').value)||0,
+    fecha: document.getElementById('v-fecha').value,
+    estado: document.getElementById('v-estado').value
+  });
+  if(error) { toast('Error: '+error.message,'error'); return; }
+  toast('✅ Preventa guardada'); limpiarFormVenta(); cargarVentas();
+}
+
+async function eliminarVenta(id) {
+  if(!confirm('¿Eliminar este registro?')) return;
+  await db.from('ventas_preventa').delete().eq('id',id);
+  toast('Registro eliminado'); cargarVentas();
+}
+
+function limpiarFormVenta() {
+  ['v-caravana','v-raza','v-kilos','v-precio','v-fecha'].forEach(id=>document.getElementById(id).value='');
+}
+
+// ===================== INIT =====================
+document.addEventListener('DOMContentLoaded', () => {
+  // Fechas por defecto
+  ['s-fecha','m-fecha','f-fecha','v-fecha'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.value = fechaHoy();
+  });
+  cargarEstadisticas();
+});
+</script>
+</body>
+</html>
